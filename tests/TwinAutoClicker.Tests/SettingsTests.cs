@@ -42,6 +42,7 @@ public sealed class SettingsTests : IDisposable
         var settings = AppSettings.CreateDefault();
         settings.ProfileB = new ProfileSettings
         {
+            Enabled = false,
             Hours = 1,
             Minutes = 2,
             Seconds = 3,
@@ -64,6 +65,7 @@ public sealed class SettingsTests : IDisposable
         Assert.Equal((PositionMode.Fixed, -6, 7, 8), (b.PositionMode, b.X, b.Y, b.RandomPositionPx));
         Assert.Equal((ClickButton.Middle, ClickType.Double), (b.Button, b.ClickType));
         Assert.Equal(hotkey, b.Hotkey);
+        Assert.False(b.Enabled);
         Assert.Single(Directory.GetFiles(_directory));
     }
 
@@ -74,6 +76,7 @@ public sealed class SettingsTests : IDisposable
         var a = _store.Load().ProfileA!;
         Assert.Equal(5, a.Seconds);
         Assert.Equal(100, a.Milliseconds);
+        Assert.True(a.Enabled);
         Assert.Equal(new Hotkey(Hotkey.F6), a.Hotkey);
     }
 
@@ -104,6 +107,18 @@ public sealed class SettingsTests : IDisposable
     }
 
     [Fact]
+    public void Disabled_profile_may_keep_the_same_hotkey()
+    {
+        var settings = new AppSettings
+        {
+            ProfileA = new ProfileSettings { Hotkey = new Hotkey(Hotkey.F7) },
+            ProfileB = new ProfileSettings { Hotkey = new Hotkey(Hotkey.F7), Enabled = false },
+        }.Normalized();
+        Assert.Equal(new Hotkey(Hotkey.F7), settings.ProfileA!.Hotkey);
+        Assert.Equal(new Hotkey(Hotkey.F7), settings.ProfileB!.Hotkey);
+    }
+
+    [Fact]
     public void Same_key_with_different_modifiers_is_a_different_hotkey() =>
         Assert.NotEqual(new Hotkey(Hotkey.F6), new Hotkey(Hotkey.F6, HotkeyModifiers.Control));
 
@@ -111,6 +126,7 @@ public sealed class SettingsTests : IDisposable
     {
         Assert.Equal(new Hotkey(Hotkey.F6), settings.ProfileA!.Hotkey);
         Assert.Equal(new Hotkey(Hotkey.F7), settings.ProfileB!.Hotkey);
+        Assert.True(settings.ProfileA.Enabled && settings.ProfileB.Enabled);
         Assert.Equal(100, settings.ProfileA.IntervalMs);
         Assert.Equal(PositionMode.CurrentCursor, settings.ProfileA.PositionMode);
     }

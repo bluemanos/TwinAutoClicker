@@ -189,6 +189,65 @@ internal static class Program
             ProfileB = new ProfileSettings { Milliseconds = 100, Hotkey = new Hotkey(F7) },
         });
         RunHold(program, settingsPath);
+
+        store.Save(new AppSettings
+        {
+            ProfileA = new ProfileSettings { Hotkey = new Hotkey(F6) },
+            ProfileB = new ProfileSettings { Hotkey = new Hotkey(F7), Enabled = false },
+        });
+        RunDisabled(program, settingsPath, target.Handle);
+        Check(store.Load().ProfileB!.Enabled, "enabling the profile is saved");
+    }
+
+    /// <summary>Profile B is disabled, so this test can take F7 the way any other program would.</summary>
+    private static void RunDisabled(string program, string settingsPath, IntPtr otherWindow)
+    {
+        const int id = 1;
+        using var process = Launch(program, settingsPath);
+        try
+        {
+            Screenshot("9-disabled");
+            SetCursorPos(50, 50);
+            Pump(200);
+            TakeClicks();
+
+            Check(!RegisterHotKey(otherWindow, id, 0, F6), "F6 of the enabled profile is reserved");
+            Check(RegisterHotKey(otherWindow, id, 0, F7), "F7 of the disabled profile is free for other programs");
+            Press(F7);
+            Pump(400);
+            Check(TakeClicks().Count == 0, "F7 does not start the disabled profile");
+            Press(F6);
+            Pump(500);
+            Press(F6);
+            Pump(200);
+            Check(TakeClicks().Count > 0, "the other profile still works");
+
+            ClickButtonNamed(process, "Enable profile B");
+            Pump(300);
+            Screenshot("10-key-taken");
+            FindNamed(process, "F7 is used by another program. Choose a different key.");
+            Console.WriteLine("ok: enabling a profile whose key is taken shows a warning");
+
+            ClickButtonNamed(process, "Enable profile B");
+            Pump(200);
+            Check(UnregisterHotKey(otherWindow, id), "the other program gives F7 back");
+            ClickButtonNamed(process, "Enable profile B");
+            Pump(300);
+            SetCursorPos(50, 50);
+            TakeClicks();
+            Press(F7);
+            Pump(500);
+            Press(F7);
+            Pump(200);
+            Check(TakeClicks().Count > 0, "F7 works once profile B is enabled");
+
+            process.CloseMainWindow();
+            Check(process.WaitForExit(5000), "the program closes");
+        }
+        finally
+        {
+            KillIfRunning(process);
+        }
     }
 
     /// <summary>Profile A has a zero interval and holds the left button; profile B clicks the same button.</summary>
@@ -256,14 +315,15 @@ internal static class Program
 
     private static bool IsLeftButtonDown() => (GetAsyncKeyState(0x01) & 0x8000) != 0;
 
-    private static void ClickButtonNamed(Process process, string name)
-    {
-        var window = AutomationElement.FromHandle(process.MainWindowHandle);
-        var button = window.FindFirst(
+    private static AutomationElement FindNamed(Process process, string name) =>
+        AutomationElement.FromHandle(process.MainWindowHandle).FindFirst(
             TreeScope.Descendants,
             new PropertyCondition(AutomationElement.NameProperty, name))
-            ?? throw new InvalidOperationException($"No control named '{name}'.");
-        var bounds = button.Current.BoundingRectangle;
+        ?? throw new InvalidOperationException($"No control named '{name}'.");
+
+    private static void ClickButtonNamed(Process process, string name)
+    {
+        var bounds = FindNamed(process, name).Current.BoundingRectangle;
         SetCursorPos((int)(bounds.X + (bounds.Width / 2)), (int)(bounds.Y + (bounds.Height / 2)));
         Pump(100);
         LeftClick();
@@ -343,6 +403,12 @@ internal static class Program
             Console.WriteLine($"warning: no screenshot '{name}': {e.Message}");
         }
     }
+
+    [DllImport("user32.dll")]
+    private static extern bool RegisterHotKey(IntPtr window, int id, uint modifiers, uint virtualKey);
+
+    [DllImport("user32.dll")]
+    private static extern bool UnregisterHotKey(IntPtr window, int id);
 
     [DllImport("user32.dll")]
     private static extern short GetAsyncKeyState(int key);

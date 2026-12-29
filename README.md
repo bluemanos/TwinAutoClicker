@@ -17,6 +17,7 @@ Klawisz **F6** włącza i wyłącza profil A, a **F7** profil B, także gdy okno
 | Ustawienie | Znaczenie |
 |---|---|
 | Start / stop key | Kliknij przycisk i wciśnij nowy klawisz, także z Ctrl, Alt lub Shift. Esc anuluje. |
+| Enabled | Odznacz, aby wyłączyć profil. Jego klawisz jest wtedy wolny i działa normalnie w innych programach. |
 | Click interval | Odstęp między kliknięciami. *Random offset* dodaje do niego losową wartość z zakresu ± podanej liczby ms. Najkrótszy odstęp to 1 ms. **Same zera oznaczają, że przycisk myszy jest cały czas wciśnięty**, aż do ponownego wciśnięcia klawisza. Losowy odstęp i typ kliknięcia nie mają wtedy znaczenia. |
 | Click position | Bieżąca pozycja kursora albo stały punkt, który można wskazać przyciskiem *Pick…*. *Random offset* przesuwa każde kliknięcie losowo o maksymalnie ± podaną liczbę pikseli w obu osiach. |
 | Click options | Przycisk myszy oraz kliknięcie pojedyncze lub podwójne. |

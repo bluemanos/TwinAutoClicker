@@ -32,6 +32,9 @@ public sealed class ProfileSettings
 
     public ProfileSettings() => SetDefaults();
 
+    /// <summary>A disabled profile leaves its hotkey free for other programs.</summary>
+    [DataMember] public bool Enabled { get; set; }
+
     [DataMember] public int Hours { get; set; }
     [DataMember] public int Minutes { get; set; }
     [DataMember] public int Seconds { get; set; }
@@ -53,6 +56,7 @@ public sealed class ProfileSettings
     /// <summary>Returns a copy in which every value is within its allowed range.</summary>
     public ProfileSettings Normalized(Hotkey defaultHotkey) => new()
     {
+        Enabled = Enabled,
         Hours = Clamp(Hours, 0, MaxHours),
         Minutes = Clamp(Minutes, 0, 59),
         Seconds = Clamp(Seconds, 0, 59),
@@ -71,7 +75,11 @@ public sealed class ProfileSettings
     [OnDeserializing]
     private void OnDeserializing(StreamingContext context) => SetDefaults();
 
-    private void SetDefaults() => Milliseconds = 100;
+    private void SetDefaults()
+    {
+        Enabled = true;
+        Milliseconds = 100;
+    }
 
     private static int Clamp(int value, int min, int max) => Math.Min(Math.Max(value, min), max);
 }

@@ -22,6 +22,7 @@ internal sealed class ProfilePanel : GroupBox
     private readonly ComboBox _button = Choice("Left", "Right", "Middle");
     private readonly ComboBox _clickType = Choice("Single", "Double");
     private readonly HotkeyButton _hotkey = new() { Width = 170, Height = 26 };
+    private readonly CheckBox _enabled = new() { Text = "Enabled", AutoSize = true, Anchor = AnchorStyles.Left };
     private readonly Label _status = new() { AutoSize = false, Dock = DockStyle.Fill, Height = 36 };
     private readonly TableLayoutPanel _options = Stack();
     private bool _loading;
@@ -35,7 +36,7 @@ internal sealed class ProfilePanel : GroupBox
         Padding = new Padding(8);
         _hotkey.AccessibleName = $"Hotkey {name}";
         _pick.AccessibleName = $"Pick position {name}";
-        _status.AccessibleName = $"Status {name}";
+        _enabled.AccessibleName = $"Enable profile {name}";
 
         var interval = new TableLayoutPanel { ColumnCount = 4, AutoSize = true, Dock = DockStyle.Fill };
         AddField(interval, 0, "Hours", _hours);
@@ -66,7 +67,7 @@ internal sealed class ProfilePanel : GroupBox
 
         var content = Stack();
         content.Dock = DockStyle.Fill;
-        content.Controls.Add(Row(Caption("Start / stop key"), _hotkey));
+        content.Controls.Add(Row(Caption("Start / stop key"), _hotkey, _enabled));
         content.Controls.Add(_options);
         content.Controls.Add(_status);
         Controls.Add(content);
@@ -82,6 +83,13 @@ internal sealed class ProfilePanel : GroupBox
         _currentCursor.CheckedChanged += OnSettingChanged;
         _button.SelectedIndexChanged += OnSettingChanged;
         _clickType.SelectedIndexChanged += OnSettingChanged;
+        _enabled.CheckedChanged += (_, _) =>
+        {
+            if (!_loading)
+            {
+                ProfileEnabledChanged?.Invoke(this, EventArgs.Empty);
+            }
+        };
         _pick.Click += (_, _) => PickRequested?.Invoke(this, EventArgs.Empty);
     }
 
@@ -89,13 +97,18 @@ internal sealed class ProfilePanel : GroupBox
 
     public event EventHandler? PickRequested;
 
+    public event EventHandler? ProfileEnabledChanged;
+
     public string ProfileName { get; }
 
     public HotkeyButton HotkeyButton => _hotkey;
 
+    public bool ProfileEnabled => _enabled.Checked;
+
     public void LoadSettings(ProfileSettings settings)
     {
         _loading = true;
+        _enabled.Checked = settings.Enabled;
         _hours.Value = settings.Hours;
         _minutes.Value = settings.Minutes;
         _seconds.Value = settings.Seconds;
@@ -115,6 +128,7 @@ internal sealed class ProfilePanel : GroupBox
 
     public ProfileSettings ReadSettings() => new()
     {
+        Enabled = _enabled.Checked,
         Hours = (int)_hours.Value,
         Minutes = (int)_minutes.Value,
         Seconds = (int)_seconds.Value,
@@ -139,8 +153,9 @@ internal sealed class ProfilePanel : GroupBox
     /// <summary>Locks the settings while clicking, so that clicks landing on this window change nothing.</summary>
     public void SetRunning(bool running)
     {
-        _options.Enabled = !running;
-        _hotkey.Enabled = !running;
+        _enabled.Enabled = !running;
+        _options.Enabled = !running && ProfileEnabled;
+        _hotkey.Enabled = !running && ProfileEnabled;
     }
 
     public void ShowStatus(string text, Color color)

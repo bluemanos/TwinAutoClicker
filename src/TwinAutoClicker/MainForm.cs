@@ -63,6 +63,7 @@ internal sealed class MainForm : Form
         foreach (var slot in _slots)
         {
             slot.Panel.SettingsChanged += (_, _) => ScheduleSave();
+            slot.Panel.ProfileEnabledChanged += (_, _) => OnProfileEnabledChanged(slot);
             slot.Panel.PickRequested += (_, _) => PickPosition(slot);
             slot.Panel.HotkeyButton.CaptureStarted += (_, _) => SuspendHotkeys();
             slot.Panel.HotkeyButton.CaptureEnded += hotkey => ChangeHotkey(slot, hotkey);
@@ -102,7 +103,7 @@ internal sealed class MainForm : Form
         if (m.Msg == NativeMethods.WmHotkey && !_hotkeysSuspended)
         {
             var id = m.WParam.ToInt32();
-            var slot = _slots.FirstOrDefault(s => s.Id == id);
+            var slot = _slots.FirstOrDefault(s => s.Id == id && s.IsRegistered);
             if (slot != null)
             {
                 Toggle(slot);
@@ -172,15 +173,38 @@ internal sealed class MainForm : Form
             var action = slot.Panel.ReadSettings().IsHold ? "Holding the button" : "Running";
             slot.Panel.ShowStatus($"{action}. Press {key} to stop.", Color.ForestGreen);
         }
+        else if (!slot.Panel.ProfileEnabled)
+        {
+            slot.Panel.ShowStatus($"Disabled. {key} is free for other programs.", SystemColors.GrayText);
+        }
         else if (slot.IsRegistered)
         {
             slot.Panel.ShowStatus($"Stopped. Press {key} to start.", SystemColors.ControlText);
         }
         else
         {
-            slot.Panel.ShowStatus($"{key} is used by another program. Choose a different key.", Color.Firebrick);
+            var other = Other(slot);
+            var owner = other.IsRegistered && other.Hotkey.Equals(slot.Hotkey)
+                ? $"profile {other.Panel.ProfileName}"
+                : "another program";
+            slot.Panel.ShowStatus($"{key} is used by {owner}. Choose a different key.", Color.Firebrick);
         }
     }
+
+    private void OnProfileEnabledChanged(Slot slot)
+    {
+        _message.Text = string.Empty;
+        if (!slot.Panel.ProfileEnabled)
+        {
+            slot.Runner.Stop();
+            Unregister(slot);
+        }
+
+        RegisterHotkeys();
+        ScheduleSave();
+    }
+
+    private Slot Other(Slot slot) => _slots.First(s => s != slot);
 
     // While a key is being chosen, registered hotkeys would be swallowed by Windows before reaching the button.
     private void SuspendHotkeys()
@@ -195,8 +219,8 @@ internal sealed class MainForm : Form
     {
         if (hotkey != null && !hotkey.Equals(slot.Hotkey))
         {
-            var other = _slots.First(s => s != slot);
-            if (hotkey.Equals(other.Hotkey))
+            var other = Other(slot);
+            if (other.Panel.ProfileEnabled && hotkey.Equals(other.Hotkey))
             {
                 _message.Text = $"{HotkeyButton.Format(hotkey)} is already used by profile {other.Panel.ProfileName}.";
             }
@@ -225,11 +249,14 @@ internal sealed class MainForm : Form
 
         foreach (var slot in _slots)
         {
-            if (!slot.IsRegistered)
+            if (slot.Panel.ProfileEnabled && !slot.IsRegistered)
             {
                 TryRegister(slot, slot.Hotkey);
             }
+        }
 
+        foreach (var slot in _slots)
+        {
             UpdateStatus(slot);
         }
     }
@@ -246,7 +273,15 @@ internal sealed class MainForm : Form
 
     private void UnregisterHotkeys()
     {
-        foreach (var slot in _slots.Where(s => s.IsRegistered))
+        foreach (var slot in _slots)
+        {
+            Unregister(slot);
+        }
+    }
+
+    private void Unregister(Slot slot)
+    {
+        if (slot.IsRegistered)
         {
             NativeMethods.UnregisterHotKey(Handle, slot.Id);
             slot.IsRegistered = false;
