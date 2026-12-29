@@ -1,56 +1,56 @@
 # TwinAutoClicker
 
-Auto clicker dla Windows 10 z dwoma niezależnymi profilami, każdy pod własnym klawiszem. Profile mogą działać jednocześnie.
+An auto clicker for Windows 10 with two independent profiles, each with its own hotkey. Both profiles can run at the same time.
 
-![Okno programu z profilami A i B](docs/screenshots/main-window.png)
+![Program window with profiles A and B](docs/screenshots/main-window.png)
 
-## Uruchomienie
+## Getting started
 
-Pobierz `TwinAutoClicker.exe` z zakładki **Releases** albo z artefaktów ostatniego przebiegu w **Actions**. Program nie wymaga instalacji: korzysta z .NET Framework 4.8, który jest częścią Windows 10 od wersji 1903.
+Download `TwinAutoClicker.exe` from **Releases**, or from the artifacts of the latest run in **Actions**. There is nothing to install: the program uses .NET Framework 4.8, which is part of Windows 10 since version 1903.
 
-Plik nie jest podpisany cyfrowo, więc SmartScreen może przy pierwszym uruchomieniu pokazać ostrzeżenie.
+The file is not digitally signed, so SmartScreen may show a warning the first time you run it.
 
-## Obsługa
+## Usage
 
-Klawisz **F6** włącza i wyłącza profil A, a **F7** profil B, także gdy okno programu jest w tle. Podczas klikania ustawienia danego profilu są zablokowane.
+**F6** starts and stops profile A, and **F7** does the same for profile B, even when the program window is in the background. While a profile is running, its settings are locked.
 
-| Ustawienie | Znaczenie |
+| Setting | Meaning |
 |---|---|
-| Start / stop key | Kliknij przycisk i wciśnij nowy klawisz, także z Ctrl, Alt lub Shift. Esc anuluje. |
-| Enabled | Odznacz, aby wyłączyć profil. Jego klawisz jest wtedy wolny i działa normalnie w innych programach. |
-| Click interval | Odstęp między kliknięciami. *Random offset* dodaje do niego losową wartość z zakresu ± podanej liczby ms. Najkrótszy odstęp to 1 ms. **Same zera oznaczają, że przycisk myszy jest cały czas wciśnięty**, aż do ponownego wciśnięcia klawisza. Losowy odstęp i typ kliknięcia nie mają wtedy znaczenia. |
-| Click position | Bieżąca pozycja kursora albo stały punkt, który można wskazać przyciskiem *Pick…*. *Random offset* przesuwa każde kliknięcie losowo o maksymalnie ± podaną liczbę pikseli w obu osiach. |
-| Click options | Przycisk myszy oraz kliknięcie pojedyncze lub podwójne. |
+| Start / stop key | Click the button and press a new key, optionally with Ctrl, Alt or Shift. Esc cancels. |
+| Enabled | Clear it to disable the profile. Its key is then free and works normally in other programs. |
+| Click interval | Time between clicks. *Random offset* adds a random value within ± the given number of ms. The shortest interval is 1 ms. **All zeros hold the mouse button down** until you press the key again; the random offset and the click type do not apply then. |
+| Click position | The current cursor position, or a fixed point that you can choose on the screen with *Pick…*. *Random offset* moves each click by up to ± the given number of pixels on both axes. |
+| Click options | The mouse button, and a single or double click. |
 
-Profil A w trakcie klikania:
+Profile A while clicking:
 
-![Profil A działa, jego ustawienia są zablokowane](docs/screenshots/running.png)
+![Profile A is running and its settings are locked](docs/screenshots/running.png)
 
-Profil A trzyma wciśnięty przycisk, bo jego interwał to zero:
+Profile A holding the button down, because its interval is zero:
 
-![Profil A przytrzymuje przycisk myszy](docs/screenshots/holding.png)
+![Profile A is holding the mouse button](docs/screenshots/holding.png)
 
-Profil B wyłączony, F7 jest wolny dla innych programów:
+Profile B disabled, which leaves F7 free for other programs:
 
-![Profil B jest wyłączony](docs/screenshots/disabled.png)
+![Profile B is disabled](docs/screenshots/disabled.png)
 
-Wybór nowego klawisza dla profilu A:
+Choosing a new key for profile A:
 
-![Przycisk czeka na wciśnięcie nowego klawisza](docs/screenshots/choosing-key.png)
+![The button is waiting for a new key](docs/screenshots/choosing-key.png)
 
-Ustawienia zapisują się automatycznie w `%AppData%\TwinAutoClicker\settings.json`. Inny plik można wskazać parametrem `--settings ścieżka`.
+Settings are saved automatically to `%AppData%\TwinAutoClicker\settings.json`. Use `--settings path` to choose a different file.
 
-Aby klikać w programach uruchomionych jako administrator, uruchom TwinAutoClicker także jako administrator.
+To click in programs that run as administrator, run TwinAutoClicker as administrator too.
 
-## Budowanie
+## Building
 
 ```
 dotnet build TwinAutoClicker.sln -c Release
 dotnet test tests/TwinAutoClicker.Tests -c Release
 ```
 
-Workflow [build.yml](.github/workflows/build.yml) robi to samo na Windows, a potem uruchamia gotowy program, wciska jego klawisze i sprawdza, czy kliknięcia docierają do okna testowego. Zrzuty ekranu z tego testu są w artefakcie `smoke-test`.
+The [build.yml](.github/workflows/build.yml) workflow does the same on Windows. It then starts the finished program, presses its hotkeys and checks that the clicks reach a test window. Screenshots from that test are in the `smoke-test` artifact.
 
-## Wydanie
+## Releasing
 
-Wypchnięcie tagu, na przykład `v0.1.0`, tworzy GitHub Release z gotowym plikiem `.exe`.
+Pushing a tag such as `v0.1.0` creates a GitHub Release with the finished `.exe`.
