@@ -3,10 +3,13 @@
     <OutputType>WinExe</OutputType>
     <UseWindowsForms>true</UseWindowsForms>
     <Prefer32Bit>false</Prefer32Bit>
+    <ApplicationIcon>app.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <DebugType>embedded</DebugType>
   </PropertyGroup>
   <ItemGroup>
+    <!-- The window needs its own copy: Windows takes only the file icon from ApplicationIcon. -->
+    <EmbeddedResource Include="app.ico" LogicalName="app.ico" />
     <!-- Compiled in rather than referenced, so that the program ships as a single .exe. -->
     <Compile Include="..\TwinAutoClicker.Core\*.cs" LinkBase="Core" />
   </ItemGroup>

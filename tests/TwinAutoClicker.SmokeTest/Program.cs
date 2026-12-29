@@ -50,6 +50,14 @@ internal static class Program
 
     private static void Run(string program)
     {
+        using (var icon = Icon.ExtractAssociatedIcon(program))
+        using (var bitmap = icon.ToBitmap())
+        {
+            var left = bitmap.GetPixel(bitmap.Width / 10, bitmap.Height / 2);
+            var right = bitmap.GetPixel(bitmap.Width * 9 / 10, bitmap.Height / 2);
+            Check(left.B > left.R && right.R > right.B, "the .exe has the blue and orange icon");
+        }
+
         var settingsPath = Path.Combine(_output, "settings.json");
         var store = new SettingsStore(settingsPath);
 

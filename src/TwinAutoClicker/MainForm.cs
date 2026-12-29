@@ -29,6 +29,11 @@ internal sealed class MainForm : Form
         SuspendLayout();
         Text = "TwinAutoClicker";
         Font = new Font("Segoe UI", 9);
+        using (var icon = typeof(MainForm).Assembly.GetManifestResourceStream("app.ico"))
+        {
+            Icon = new Icon(icon!);
+        }
+
         FormBorderStyle = FormBorderStyle.FixedSingle;
         MaximizeBox = false;
         StartPosition = FormStartPosition.CenterScreen;
