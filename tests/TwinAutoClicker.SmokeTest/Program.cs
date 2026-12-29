@@ -1,0 +1,269 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Drawing;
+using System.Drawing.Imaging;
+using System.IO;
+using System.Linq;
+using System.Runtime.InteropServices;
+using System.Windows.Automation;
+using System.Windows.Forms;
+using TwinAutoClicker.Core;
+
+namespace TwinAutoClicker.SmokeTest;
+
+/// <summary>
+/// Drives the real program with real input: presses its hotkeys and counts the clicks that reach a window.
+/// Usage: TwinAutoClicker.SmokeTest.exe path-to-program output-directory
+/// </summary>
+internal static class Program
+{
+    private const byte F6 = Hotkey.F6;
+    private const byte F7 = Hotkey.F7;
+    private const byte F8 = 0x77;
+    private const uint KeyUp = 0x0002;
+    private const uint LeftDown = 0x0002;
+    private const uint LeftUp = 0x0004;
+
+    private static readonly List<MouseEventArgs> Clicks = new();
+    private static string _output = string.Empty;
+
+    [STAThread]
+    private static int Main(string[] args)
+    {
+        _output = Path.GetFullPath(args[1]);
+        Directory.CreateDirectory(_output);
+        try
+        {
+            Run(Path.GetFullPath(args[0]));
+            Console.WriteLine("Smoke test passed.");
+            return 0;
+        }
+        catch (Exception e)
+        {
+            Console.WriteLine($"Smoke test FAILED: {e}");
+            Screenshot("failure");
+            return 1;
+        }
+    }
+
+    private static void Run(string program)
+    {
+        var settingsPath = Path.Combine(_output, "settings.json");
+        var store = new SettingsStore(settingsPath);
+
+        using var target = new Form
+        {
+            Text = "Click target",
+            FormBorderStyle = FormBorderStyle.None,
+            StartPosition = FormStartPosition.Manual,
+            Bounds = new Rectangle(0, 0, 200, 100),
+            BackColor = Color.LightSteelBlue,
+            TopMost = true,
+        };
+        target.MouseDown += (_, e) => Clicks.Add(e);
+
+        store.Save(new AppSettings
+        {
+            ProfileA = new ProfileSettings { Milliseconds = 50, Hotkey = new Hotkey(F6) },
+            ProfileB = new ProfileSettings
+            {
+                Milliseconds = 200,
+                PositionMode = PositionMode.Fixed,
+                X = 150,
+                Y = 60,
+                Button = ClickButton.Right,
+                ClickType = ClickType.Double,
+                Hotkey = new Hotkey(F7),
+            },
+        });
+
+        using var process = Process.Start(new ProcessStartInfo(program, $"--settings \"{settingsPath}\"")
+        {
+            UseShellExecute = false,
+        })!;
+        try
+        {
+            WaitFor("the main window", () =>
+            {
+                process.Refresh();
+                return process.HasExited || process.MainWindowHandle != IntPtr.Zero;
+            });
+            Check(!process.HasExited, "the program keeps running after start");
+            Pump(1500);
+            Screenshot("1-started");
+
+            target.Show();
+            SetCursorPos(50, 50);
+            Pump(300);
+
+            // Profile A: single left clicks at the current cursor position.
+            Press(F6);
+            Pump(1500);
+            Screenshot("2-running");
+            Press(F6);
+            Pump(200);
+            var a = TakeClicks();
+            Check(a.Count is >= 10 and <= 45, $"F6 clicks about every 50 ms (got {a.Count} clicks in 1.5 s)");
+            Check(a.All(c => c.Button == MouseButtons.Left && c.X == 50 && c.Y == 50), "A clicks left at the cursor");
+            Pump(500);
+            Check(TakeClicks().Count == 0, "the second F6 stops clicking");
+
+            // Profile B: double right clicks at a fixed position, regardless of the cursor.
+            SetCursorPos(10, 10);
+            Press(F7);
+            Pump(1500);
+            Press(F7);
+            Pump(200);
+            var b = TakeClicks();
+            Check(b.Count >= 6 && b.Count % 2 == 0, $"F7 sends pairs of clicks (got {b.Count})");
+            Check(b.All(c => c.Button == MouseButtons.Right && c.X == 150 && c.Y == 60), "B clicks right at the fixed XY");
+            Check(b.Any(c => c.Clicks == 2), "Windows recognises them as double clicks");
+            Pump(500);
+            Check(TakeClicks().Count == 0, "the second F7 stops clicking");
+
+            // Both profiles at once.
+            Press(F6);
+            Press(F7);
+            Pump(1000);
+            Press(F6);
+            Press(F7);
+            Pump(200);
+            var both = TakeClicks();
+            Check(
+                both.Any(c => c.Button == MouseButtons.Left) && both.Any(c => c.Button == MouseButtons.Right),
+                "both profiles run at the same time");
+
+            // Change the key of profile A from F6 to F8.
+            ClickButtonNamed(process, "Hotkey A");
+            Pump(300);
+            Screenshot("3-choosing-key");
+            Press(F8);
+            Pump(500);
+            Screenshot("4-key-changed");
+            TakeClicks();
+            SetCursorPos(50, 50);
+            Press(F6);
+            Pump(500);
+            Check(TakeClicks().Count == 0, "the old key no longer starts profile A");
+            Press(F8);
+            Pump(500);
+            Press(F8);
+            Pump(200);
+            Check(TakeClicks().Count > 0, "the new key starts profile A");
+
+            // A key that belongs to the other profile must be refused.
+            ClickButtonNamed(process, "Hotkey A");
+            Pump(300);
+            Press(F7);
+            Pump(500);
+            Screenshot("5-key-refused");
+
+            process.CloseMainWindow();
+            Check(process.WaitForExit(5000), "the program closes");
+            Check(process.ExitCode == 0, "the exit code is 0");
+            var saved = store.Load();
+            Check(saved.ProfileA!.Hotkey!.Equals(new Hotkey(F8)), "the new key is saved and the refused one is not");
+            Check(saved.ProfileB!.X == 150 && saved.ProfileB.ClickType == ClickType.Double, "other settings are kept");
+        }
+        finally
+        {
+            if (!process.HasExited)
+            {
+                process.Kill();
+            }
+        }
+    }
+
+    private static void ClickButtonNamed(Process process, string name)
+    {
+        var window = AutomationElement.FromHandle(process.MainWindowHandle);
+        var button = window.FindFirst(
+            TreeScope.Descendants,
+            new PropertyCondition(AutomationElement.NameProperty, name))
+            ?? throw new InvalidOperationException($"No control named '{name}'.");
+        var bounds = button.Current.BoundingRectangle;
+        SetCursorPos((int)(bounds.X + (bounds.Width / 2)), (int)(bounds.Y + (bounds.Height / 2)));
+        Pump(100);
+        mouse_event(LeftDown, 0, 0, 0, UIntPtr.Zero);
+        mouse_event(LeftUp, 0, 0, 0, UIntPtr.Zero);
+    }
+
+    private static void Press(byte key)
+    {
+        keybd_event(key, 0, 0, UIntPtr.Zero);
+        Pump(30);
+        keybd_event(key, 0, KeyUp, UIntPtr.Zero);
+    }
+
+    private static List<MouseEventArgs> TakeClicks()
+    {
+        var clicks = Clicks.ToList();
+        Clicks.Clear();
+        return clicks;
+    }
+
+    private static void Check(bool condition, string description)
+    {
+        if (!condition)
+        {
+            throw new InvalidOperationException($"Expected: {description}.");
+        }
+
+        Console.WriteLine($"ok: {description}");
+    }
+
+    private static void WaitFor(string what, Func<bool> condition)
+    {
+        var clock = Stopwatch.StartNew();
+        while (!condition())
+        {
+            if (clock.ElapsedMilliseconds > 20_000)
+            {
+                throw new TimeoutException($"Timed out waiting for {what}.");
+            }
+
+            Pump(100);
+        }
+    }
+
+    /// <summary>Waits while letting the target window receive its clicks.</summary>
+    private static void Pump(int milliseconds)
+    {
+        var clock = Stopwatch.StartNew();
+        do
+        {
+            Application.DoEvents();
+            System.Threading.Thread.Sleep(5);
+        }
+        while (clock.ElapsedMilliseconds < milliseconds);
+    }
+
+    private static void Screenshot(string name)
+    {
+        try
+        {
+            var screen = SystemInformation.VirtualScreen;
+            using var bitmap = new Bitmap(screen.Width, screen.Height);
+            using (var graphics = Graphics.FromImage(bitmap))
+            {
+                graphics.CopyFromScreen(screen.Location, Point.Empty, screen.Size);
+            }
+
+            bitmap.Save(Path.Combine(_output, name + ".png"), ImageFormat.Png);
+        }
+        catch (Exception e)
+        {
+            Console.WriteLine($"warning: no screenshot '{name}': {e.Message}");
+        }
+    }
+
+    [DllImport("user32.dll")]
+    private static extern bool SetCursorPos(int x, int y);
+
+    [DllImport("user32.dll")]
+    private static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extraInfo);
+
+    [DllImport("user32.dll")]
+    private static extern void mouse_event(uint flags, int x, int y, uint data, UIntPtr extraInfo);
+}

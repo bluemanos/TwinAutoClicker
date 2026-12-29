@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Prefer32Bit>false</Prefer32Bit>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <DebugType>embedded</DebugType>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Compiled in rather than referenced, so that the program ships as a single .exe. -->
+    <Compile Include="..\TwinAutoClicker.Core\*.cs" LinkBase="Core" />
+  </ItemGroup>
+</Project>

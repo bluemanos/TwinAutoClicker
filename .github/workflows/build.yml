@@ -1,0 +1,81 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    env:
+      DOTNET_NOLOGO: true
+      DOTNET_CLI_TELEMETRY_OPTOUT: true
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build
+        shell: pwsh
+        run: |
+          $version = @()
+          if ($env:GITHUB_REF_TYPE -eq 'tag') { $version = "-p:Version=$($env:GITHUB_REF_NAME.TrimStart('v'))" }
+          dotnet build TwinAutoClicker.sln -c Release @version
+
+      - name: Unit tests
+        run: dotnet test tests/TwinAutoClicker.Tests -c Release --no-build
+
+      # Copied away from its build folder, to prove that the .exe works on its own.
+      - name: Collect program
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory artifacts/app | Out-Null
+          Copy-Item src/TwinAutoClicker/bin/Release/net48/TwinAutoClicker.exe artifacts/app/
+
+      - name: Smoke test
+        timeout-minutes: 3
+        run: tests/TwinAutoClicker.SmokeTest/bin/Release/net48/TwinAutoClicker.SmokeTest.exe artifacts/app/TwinAutoClicker.exe artifacts/smoke
+
+      - name: Upload program
+        uses: actions/upload-artifact@v7
+        with:
+          name: TwinAutoClicker
+          path: artifacts/app/TwinAutoClicker.exe
+          if-no-files-found: error
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: smoke-test
+          path: artifacts/smoke
+          if-no-files-found: ignore
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: TwinAutoClicker
+
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" TwinAutoClicker.exe --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes
