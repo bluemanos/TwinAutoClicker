@@ -2,6 +2,8 @@
 
 Auto clicker dla Windows 10 z dwoma niezależnymi profilami, każdy pod własnym klawiszem. Profile mogą działać jednocześnie.
 
+![Okno programu z profilami A i B](docs/screenshots/main-window.png)
+
 ## Uruchomienie
 
 Pobierz `TwinAutoClicker.exe` z zakładki **Releases** albo z artefaktów ostatniego przebiegu w **Actions**. Program nie wymaga instalacji: korzysta z .NET Framework 4.8, który jest częścią Windows 10 od wersji 1903.
@@ -18,6 +20,14 @@ Klawisz **F6** włącza i wyłącza profil A, a **F7** profil B, także gdy okno
 | Click interval | Odstęp między kliknięciami. *Random offset* dodaje do niego losową wartość z zakresu ± podanej liczby ms. Najkrótszy odstęp to 1 ms. |
 | Click position | Bieżąca pozycja kursora albo stały punkt, który można wskazać przyciskiem *Pick…*. *Random offset* przesuwa każde kliknięcie losowo o maksymalnie ± podaną liczbę pikseli w obu osiach. |
 | Click options | Przycisk myszy oraz kliknięcie pojedyncze lub podwójne. |
+
+Profil A w trakcie klikania:
+
+![Profil A działa, jego ustawienia są zablokowane](docs/screenshots/running.png)
+
+Wybór nowego klawisza dla profilu A:
+
+![Przycisk czeka na wciśnięcie nowego klawisza](docs/screenshots/choosing-key.png)
 
 Ustawienia zapisują się automatycznie w `%AppData%\TwinAutoClicker\settings.json`. Inny plik można wskazać parametrem `--settings ścieżka`.
 
