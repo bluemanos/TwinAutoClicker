@@ -30,6 +30,10 @@ Profil A trzyma wciśnięty przycisk, bo jego interwał to zero:
 
 ![Profil A przytrzymuje przycisk myszy](docs/screenshots/holding.png)
 
+Profil B wyłączony, F7 jest wolny dla innych programów:
+
+![Profil B jest wyłączony](docs/screenshots/disabled.png)
+
 Wybór nowego klawisza dla profilu A:
 
 ![Przycisk czeka na wciśnięcie nowego klawisza](docs/screenshots/choosing-key.png)
