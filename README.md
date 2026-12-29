@@ -25,6 +25,10 @@ Profil A w trakcie klikania:
 
 ![Profil A działa, jego ustawienia są zablokowane](docs/screenshots/running.png)
 
+Profil A trzyma wciśnięty przycisk, bo jego interwał to zero:
+
+![Profil A przytrzymuje przycisk myszy](docs/screenshots/holding.png)
+
 Wybór nowego klawisza dla profilu A:
 
 ![Przycisk czeka na wciśnięcie nowego klawisza](docs/screenshots/choosing-key.png)
