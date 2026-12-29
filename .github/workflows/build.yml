@@ -31,9 +31,9 @@ jobs:
       - name: Build
         shell: pwsh
         run: |
-          $version = @()
-          if ($env:GITHUB_REF_TYPE -eq 'tag') { $version = "-p:Version=$($env:GITHUB_REF_NAME.TrimStart('v'))" }
-          dotnet build TwinAutoClicker.sln -c Release @version
+          $arguments = @('build', 'TwinAutoClicker.sln', '-c', 'Release')
+          if ($env:GITHUB_REF_TYPE -eq 'tag') { $arguments += "-p:Version=$($env:GITHUB_REF_NAME.TrimStart('v'))" }
+          dotnet @arguments
 
       - name: Unit tests
         run: dotnet test tests/TwinAutoClicker.Tests -c Release --no-build
