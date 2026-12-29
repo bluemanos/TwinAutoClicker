@@ -26,6 +26,7 @@ internal static class Program
     private const uint LeftUp = 0x0004;
 
     private static readonly List<MouseEventArgs> Clicks = new();
+    private static int _releases;
     private static string _output = string.Empty;
 
     [STAThread]
@@ -62,6 +63,7 @@ internal static class Program
             TopMost = true,
         };
         target.MouseDown += (_, e) => Clicks.Add(e);
+        target.MouseUp += (_, _) => _releases++;
 
         store.Save(new AppSettings
         {
@@ -78,19 +80,9 @@ internal static class Program
             },
         });
 
-        using var process = Process.Start(new ProcessStartInfo(program, $"--settings \"{settingsPath}\"")
-        {
-            UseShellExecute = false,
-        })!;
+        using var process = Launch(program, settingsPath);
         try
         {
-            WaitFor("the main window", () =>
-            {
-                process.Refresh();
-                return process.HasExited || process.MainWindowHandle != IntPtr.Zero;
-            });
-            Check(!process.HasExited, "the program keeps running after start");
-            Pump(1500);
             Screenshot("1-started");
 
             target.Show();
@@ -188,12 +180,81 @@ internal static class Program
         }
         finally
         {
-            if (!process.HasExited)
-            {
-                process.Kill();
-            }
+            KillIfRunning(process);
+        }
+
+        store.Save(new AppSettings
+        {
+            ProfileA = new ProfileSettings { Milliseconds = 0, Hotkey = new Hotkey(F6) },
+            ProfileB = new ProfileSettings { Milliseconds = 100, Hotkey = new Hotkey(F7) },
+        });
+        RunHold(program, settingsPath);
+    }
+
+    /// <summary>Profile A has a zero interval and holds the left button; profile B clicks the same button.</summary>
+    private static void RunHold(string program, string settingsPath)
+    {
+        using var process = Launch(program, settingsPath);
+        try
+        {
+            SetCursorPos(50, 50);
+            Pump(200);
+            TakeClicks();
+            _releases = 0;
+
+            Press(F6);
+            Pump(1000);
+            Screenshot("8-holding");
+            Check(TakeClicks().Count == 1 && _releases == 0, "a zero interval presses the button once");
+            Check(IsLeftButtonDown(), "the button stays down");
+            Press(F6);
+            Pump(200);
+            Check(_releases == 1 && !IsLeftButtonDown(), "the second F6 releases the button");
+
+            Press(F6);
+            Press(F7);
+            Pump(500);
+            Press(F7);
+            Pump(200);
+            Check(TakeClicks().Count > 3, "profile B clicks the button that A holds");
+            Check(IsLeftButtonDown(), "A still holds the button after B stops");
+
+            process.CloseMainWindow();
+            Check(process.WaitForExit(5000), "the program closes while holding");
+            Pump(200);
+            Check(!IsLeftButtonDown(), "closing the program releases the button");
+        }
+        finally
+        {
+            KillIfRunning(process);
         }
     }
+
+    private static Process Launch(string program, string settingsPath)
+    {
+        var process = Process.Start(new ProcessStartInfo(program, $"--settings \"{settingsPath}\"")
+        {
+            UseShellExecute = false,
+        })!;
+        WaitFor("the main window", () =>
+        {
+            process.Refresh();
+            return process.HasExited || process.MainWindowHandle != IntPtr.Zero;
+        });
+        Check(!process.HasExited, "the program keeps running after start");
+        Pump(1500);
+        return process;
+    }
+
+    private static void KillIfRunning(Process process)
+    {
+        if (!process.HasExited)
+        {
+            process.Kill();
+        }
+    }
+
+    private static bool IsLeftButtonDown() => (GetAsyncKeyState(0x01) & 0x8000) != 0;
 
     private static void ClickButtonNamed(Process process, string name)
     {
@@ -282,6 +343,9 @@ internal static class Program
             Console.WriteLine($"warning: no screenshot '{name}': {e.Message}");
         }
     }
+
+    [DllImport("user32.dll")]
+    private static extern short GetAsyncKeyState(int key);
 
     [DllImport("user32.dll")]
     private static extern bool SetCursorPos(int x, int y);

@@ -46,7 +46,8 @@ internal sealed class ProfilePanel : GroupBox
         _options.Controls.Add(Section(
             "Click interval",
             interval,
-            Row(Caption("Random offset ±"), _randomInterval, Caption("ms"))));
+            Row(Caption("Random offset ±"), _randomInterval, Caption("ms")),
+            Caption("All zeros: hold the mouse button down")));
 
         // Radio buttons are exclusive only within one parent, so both sit directly in the same table.
         var position = new TableLayoutPanel { ColumnCount = 2, AutoSize = true, Dock = DockStyle.Fill };
@@ -225,5 +226,10 @@ internal sealed class ProfilePanel : GroupBox
     {
         _x.Enabled = _fixed.Checked;
         _y.Enabled = _fixed.Checked;
+
+        // Neither applies while the button is simply held down.
+        var isHold = ReadSettings().IsHold;
+        _randomInterval.Enabled = !isHold;
+        _clickType.Enabled = !isHold;
     }
 }

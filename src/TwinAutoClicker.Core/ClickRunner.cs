@@ -9,9 +9,14 @@ public interface IMouse
     ScreenPoint CursorPosition { get; }
 
     void Click(ClickRequest request);
+
+    /// <summary>Presses a button and keeps it down, after moving to the target if there is one.</summary>
+    void Press(ClickButton button, ScreenPoint? target);
+
+    void Release(ClickButton button);
 }
 
-/// <summary>Repeats one profile's click on a background thread.</summary>
+/// <summary>Repeats one profile's click on a background thread, or holds its button down.</summary>
 public sealed class ClickRunner
 {
     private readonly IMouse _mouse;
@@ -26,7 +31,7 @@ public sealed class ClickRunner
         _gate = gate;
     }
 
-    /// <summary>Raised on the background thread when a click fails; the runner has already stopped.</summary>
+    /// <summary>Raised on any thread when Windows rejects the input; the runner has already stopped.</summary>
     public event Action<Exception>? Faulted;
 
     public bool IsRunning
@@ -56,9 +61,10 @@ public sealed class ClickRunner
         }
     }
 
-    /// <summary>Stops clicking. No click happens after this method returns.</summary>
+    /// <summary>Stops clicking and releases a held button. No click happens after this method returns.</summary>
     public void Stop()
     {
+        Exception? failure = null;
         lock (_gate)
         {
             if (_run == null)
@@ -68,7 +74,24 @@ public sealed class ClickRunner
 
             _run.Cancelled = true;
             _run.Wake.Set();
+            if (_run.Held is { } button)
+            {
+                try
+                {
+                    _mouse.Release(button);
+                }
+                catch (Exception e)
+                {
+                    failure = e;
+                }
+            }
+
             _run = null;
+        }
+
+        if (failure != null)
+        {
+            Faulted?.Invoke(failure);
         }
     }
 
@@ -90,7 +113,15 @@ public sealed class ClickRunner
 
                 try
                 {
-                    _mouse.Click(ClickPlanner.Plan(settings, _mouse.CursorPosition, random));
+                    var request = ClickPlanner.Plan(settings, _mouse.CursorPosition, random);
+                    if (settings.IsHold)
+                    {
+                        _mouse.Press(request.Button, request.Target);
+                        run.Held = request.Button;
+                        return;
+                    }
+
+                    _mouse.Click(request);
                 }
                 catch (Exception e)
                 {
@@ -135,5 +166,6 @@ public sealed class ClickRunner
     {
         public readonly ManualResetEvent Wake = new(false);
         public bool Cancelled;
+        public ClickButton? Held;
     }
 }

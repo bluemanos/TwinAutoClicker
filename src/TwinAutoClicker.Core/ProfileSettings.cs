@@ -47,6 +47,9 @@ public sealed class ProfileSettings
 
     public long IntervalMs => (((Hours * 60L) + Minutes) * 60L + Seconds) * 1000L + Milliseconds;
 
+    /// <summary>A zero interval means holding the button down instead of clicking repeatedly.</summary>
+    public bool IsHold => IntervalMs == 0;
+
     /// <summary>Returns a copy in which every value is within its allowed range.</summary>
     public ProfileSettings Normalized(Hotkey defaultHotkey) => new()
     {

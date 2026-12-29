@@ -82,11 +82,50 @@ public class ClickRunnerTests
         Assert.False(runner.IsRunning);
     }
 
+    [Fact]
+    public void Zero_interval_holds_the_button_until_stopped()
+    {
+        var mouse = new FakeMouse();
+        var runner = new ClickRunner(mouse, new object());
+
+        runner.Start(new ProfileSettings { Milliseconds = 0, Button = ClickButton.Right });
+        Assert.True(SpinWait.SpinUntil(() => mouse.Log == "+Right", Timeout));
+        Thread.Sleep(50);
+        Assert.True(runner.IsRunning);
+        Assert.Equal("+Right", mouse.Log);
+
+        runner.Stop();
+        runner.Stop();
+        Assert.False(runner.IsRunning);
+        Assert.Equal("+Right-Right", mouse.Log);
+        Assert.Equal(0, mouse.Clicks);
+    }
+
+    [Fact]
+    public void Failed_press_stops_the_runner_and_releases_nothing()
+    {
+        var mouse = new FakeMouse { Failure = new InvalidOperationException("blocked") };
+        var runner = new ClickRunner(mouse, new object());
+        using var reported = new ManualResetEventSlim();
+        runner.Faulted += _ => reported.Set();
+
+        runner.Start(new ProfileSettings { Milliseconds = 0 });
+
+        Assert.True(reported.Wait(Timeout));
+        Assert.False(runner.IsRunning);
+        runner.Stop();
+        Assert.Equal(string.Empty, mouse.Log);
+    }
+
     private sealed class FakeMouse : IMouse
     {
         private int _clicks;
+        private volatile string _log = string.Empty;
 
         public Exception? Failure { get; set; }
+
+        /// <summary>Presses as "+Button" and releases as "-Button", in order.</summary>
+        public string Log => _log;
 
         public int Clicks => Volatile.Read(ref _clicks);
 
@@ -101,5 +140,17 @@ public class ClickRunnerTests
 
             Interlocked.Increment(ref _clicks);
         }
+
+        public void Press(ClickButton button, ScreenPoint? target)
+        {
+            if (Failure != null)
+            {
+                throw Failure;
+            }
+
+            _log += "+" + button;
+        }
+
+        public void Release(ClickButton button) => _log += "-" + button;
     }
 }

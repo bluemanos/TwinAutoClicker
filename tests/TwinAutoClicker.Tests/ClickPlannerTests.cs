@@ -24,10 +24,11 @@ public class ClickPlannerTests
     }
 
     [Fact]
-    public void Zero_interval_is_raised_to_the_minimum()
+    public void Only_a_zero_interval_means_hold()
     {
-        var settings = new ProfileSettings { Milliseconds = 0 };
-        Assert.Equal(1, ClickPlanner.NextDelayMs(settings, new Random(1)));
+        Assert.True(new ProfileSettings { Milliseconds = 0, RandomIntervalMs = 5 }.IsHold);
+        Assert.False(new ProfileSettings { Milliseconds = 1 }.IsHold);
+        Assert.False(new ProfileSettings { Milliseconds = 0, Hours = 1 }.IsHold);
     }
 
     [Fact]

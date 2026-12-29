@@ -153,7 +153,7 @@ internal sealed class MainForm : Form
             BeginInvoke(new Action(() =>
             {
                 UpdateStatus(slot);
-                _message.Text = $"Profile {slot.Panel.ProfileName} stopped, Windows blocked the click: {error.Message}";
+                _message.Text = $"Profile {slot.Panel.ProfileName} stopped, Windows blocked the mouse input: {error.Message}";
             }));
         }
         catch (InvalidOperationException)
@@ -169,7 +169,8 @@ internal sealed class MainForm : Form
         slot.Panel.SetRunning(running);
         if (running)
         {
-            slot.Panel.ShowStatus($"Running. Press {key} to stop.", Color.ForestGreen);
+            var action = slot.Panel.ReadSettings().IsHold ? "Holding the button" : "Running";
+            slot.Panel.ShowStatus($"{action}. Press {key} to stop.", Color.ForestGreen);
         }
         else if (slot.IsRegistered)
         {
