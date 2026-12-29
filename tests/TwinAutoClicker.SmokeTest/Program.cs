@@ -65,7 +65,7 @@ internal static class Program
 
         store.Save(new AppSettings
         {
-            ProfileA = new ProfileSettings { Milliseconds = 50, Hotkey = new Hotkey(F6) },
+            ProfileA = new ProfileSettings { Milliseconds = 50, RandomPositionPx = 5, Hotkey = new Hotkey(F6) },
             ProfileB = new ProfileSettings
             {
                 Milliseconds = 200,
@@ -97,7 +97,7 @@ internal static class Program
             SetCursorPos(50, 50);
             Pump(300);
 
-            // Profile A: single left clicks at the current cursor position.
+            // Profile A: single left clicks around the current cursor position.
             Press(F6);
             Pump(1500);
             Screenshot("2-running");
@@ -105,7 +105,11 @@ internal static class Program
             Pump(200);
             var a = TakeClicks();
             Check(a.Count is >= 10 and <= 45, $"F6 clicks about every 50 ms (got {a.Count} clicks in 1.5 s)");
-            Check(a.All(c => c.Button == MouseButtons.Left && c.X == 50 && c.Y == 50), "A clicks left at the cursor");
+            Check(
+                a.All(c => c.Button == MouseButtons.Left && Math.Abs(c.X - 50) <= 5 && Math.Abs(c.Y - 50) <= 5),
+                "A clicks left within 5 px of the cursor");
+            Check(a.Select(c => c.Location).Distinct().Count() > 1, "the random offset varies");
+            Check(Cursor.Position == new Point(50, 50), "the cursor is back where it started");
             Pump(500);
             Check(TakeClicks().Count == 0, "the second F6 stops clicking");
 
@@ -159,12 +163,28 @@ internal static class Program
             Pump(500);
             Screenshot("5-key-refused");
 
+            // Pick a new fixed position for profile B by clicking on the screen.
+            ClickButtonNamed(process, "Pick position B");
+            Pump(500);
+            Screenshot("6-picking-position");
+            SetCursorPos(120, 40);
+            LeftClick();
+            Pump(500);
+            Screenshot("7-position-picked");
+            TakeClicks();
+            Press(F7);
+            Pump(500);
+            Press(F7);
+            Pump(200);
+            var picked = TakeClicks();
+            Check(picked.Count > 0 && picked.All(c => c.X == 120 && c.Y == 40), "B clicks at the picked position");
+
             process.CloseMainWindow();
             Check(process.WaitForExit(5000), "the program closes");
             Check(process.ExitCode == 0, "the exit code is 0");
             var saved = store.Load();
             Check(saved.ProfileA!.Hotkey!.Equals(new Hotkey(F8)), "the new key is saved and the refused one is not");
-            Check(saved.ProfileB!.X == 150 && saved.ProfileB.ClickType == ClickType.Double, "other settings are kept");
+            Check(saved.ProfileB!.X == 120 && saved.ProfileB.Y == 40, "the picked position is saved");
         }
         finally
         {
@@ -185,6 +205,11 @@ internal static class Program
         var bounds = button.Current.BoundingRectangle;
         SetCursorPos((int)(bounds.X + (bounds.Width / 2)), (int)(bounds.Y + (bounds.Height / 2)));
         Pump(100);
+        LeftClick();
+    }
+
+    private static void LeftClick()
+    {
         mouse_event(LeftDown, 0, 0, 0, UIntPtr.Zero);
         mouse_event(LeftUp, 0, 0, 0, UIntPtr.Zero);
     }

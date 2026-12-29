@@ -34,6 +34,7 @@ internal sealed class ProfilePanel : GroupBox
         AutoSizeMode = AutoSizeMode.GrowAndShrink;
         Padding = new Padding(8);
         _hotkey.AccessibleName = $"Hotkey {name}";
+        _pick.AccessibleName = $"Pick position {name}";
         _status.AccessibleName = $"Status {name}";
 
         var interval = new TableLayoutPanel { ColumnCount = 4, AutoSize = true, Dock = DockStyle.Fill };
