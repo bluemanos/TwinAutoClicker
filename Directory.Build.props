@@ -5,7 +5,9 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
-    <Version>0.1.0</Version>
+    <Version>0.3.0</Version>
+    <!-- Keeps the commit hash out of the version that the program shows. -->
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Product>TwinAutoClicker</Product>
     <Company>bluemanos</Company>
   </PropertyGroup>

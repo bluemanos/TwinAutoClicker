@@ -21,6 +21,7 @@ internal static class Program
     private const byte F6 = Hotkey.F6;
     private const byte F7 = Hotkey.F7;
     private const byte F8 = 0x77;
+    private const byte Escape = 0x1B;
     private const uint KeyUp = 0x0002;
     private const uint LeftDown = 0x0002;
     private const uint LeftUp = 0x0004;
@@ -93,6 +94,9 @@ internal static class Program
         {
             Screenshot("1-started");
 
+            var version = FileVersionInfo.GetVersionInfo(program).ProductVersion;
+            Check(process.MainWindowTitle == $"TwinAutoClicker {version}", "the window title shows the version");
+
             target.Show();
             SetCursorPos(50, 50);
             Pump(300);
@@ -146,6 +150,26 @@ internal static class Program
             TakeClicks();
             Pump(500);
             Check(TakeClicks().Count == 0, "a single key press then stops everything");
+
+            // The About window names the version and the author, and hotkeys wait while it is open.
+            ClickButtonNamed(process, "About");
+            Pump(500);
+            Screenshot("11-about");
+            FindNamed(process, $"Version {version}");
+            FindNamed(process, "Author: Szymon Bluma");
+            Console.WriteLine("ok: the About window shows the version and the author");
+            TakeClicks();
+            Press(F6);
+            Pump(500);
+            Check(TakeClicks().Count == 0, "F6 does nothing while the About window is open");
+            Press(Escape);
+            Pump(300);
+            SetCursorPos(50, 50);
+            Press(F6);
+            Pump(500);
+            Press(F6);
+            Pump(200);
+            Check(TakeClicks().Count > 0, "F6 works again once the About window is closed");
 
             // Change the key of profile A from F6 to F8.
             ClickButtonNamed(process, "Hotkey A");
