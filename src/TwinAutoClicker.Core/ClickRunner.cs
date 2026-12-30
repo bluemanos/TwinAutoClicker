@@ -20,16 +20,10 @@ public interface IMouse
 public sealed class ClickRunner
 {
     private readonly IMouse _mouse;
-    private readonly object _gate;
+    private readonly object _gate = new();
     private Run? _run;
 
-    /// <param name="mouse">The mouse to click with.</param>
-    /// <param name="gate">Lock shared by all runners, so that their clicks never interleave.</param>
-    public ClickRunner(IMouse mouse, object gate)
-    {
-        _mouse = mouse;
-        _gate = gate;
-    }
+    public ClickRunner(IMouse mouse) => _mouse = mouse;
 
     /// <summary>Raised on any thread when Windows rejects the input; the runner has already stopped.</summary>
     public event Action<Exception>? Faulted;

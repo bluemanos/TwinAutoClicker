@@ -1,6 +1,6 @@
 # TwinAutoClicker
 
-An auto clicker for Windows 10 with two independent profiles, each with its own hotkey. Both profiles can run at the same time.
+An auto clicker for Windows 10 with two independent profiles, each with its own hotkey. Only one profile runs at a time: starting one stops the other.
 
 ![Program window with profiles A and B](docs/screenshots/main-window.png)
 

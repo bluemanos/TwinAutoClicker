@@ -13,7 +13,7 @@ public class ClickRunnerTests
     public void Clicks_repeatedly_until_stopped()
     {
         var mouse = new FakeMouse();
-        var runner = new ClickRunner(mouse, new object());
+        var runner = new ClickRunner(mouse);
 
         runner.Start(new ProfileSettings { Milliseconds = 1 });
         Assert.True(runner.IsRunning);
@@ -30,7 +30,7 @@ public class ClickRunnerTests
     public void Can_be_restarted_while_a_long_wait_is_pending()
     {
         var mouse = new FakeMouse();
-        var runner = new ClickRunner(mouse, new object());
+        var runner = new ClickRunner(mouse);
         var settings = new ProfileSettings { Hours = 999 };
 
         runner.Start(settings);
@@ -42,31 +42,10 @@ public class ClickRunnerTests
     }
 
     [Fact]
-    public void Two_runners_work_independently()
-    {
-        var gate = new object();
-        var mouseA = new FakeMouse();
-        var mouseB = new FakeMouse();
-        var a = new ClickRunner(mouseA, gate);
-        var b = new ClickRunner(mouseB, gate);
-        var settings = new ProfileSettings { Milliseconds = 1 };
-
-        a.Start(settings);
-        b.Start(settings);
-        Assert.True(SpinWait.SpinUntil(() => mouseA.Clicks >= 3 && mouseB.Clicks >= 3, Timeout));
-
-        a.Stop();
-        var clicksB = mouseB.Clicks;
-        Assert.True(b.IsRunning);
-        Assert.True(SpinWait.SpinUntil(() => mouseB.Clicks > clicksB + 3, Timeout));
-        b.Stop();
-    }
-
-    [Fact]
     public void Failed_click_stops_the_runner_and_is_reported()
     {
         var expected = new InvalidOperationException("blocked");
-        var runner = new ClickRunner(new FakeMouse { Failure = expected }, new object());
+        var runner = new ClickRunner(new FakeMouse { Failure = expected });
         using var reported = new ManualResetEventSlim();
         Exception? actual = null;
         runner.Faulted += e =>
@@ -86,7 +65,7 @@ public class ClickRunnerTests
     public void Zero_interval_holds_the_button_until_stopped()
     {
         var mouse = new FakeMouse();
-        var runner = new ClickRunner(mouse, new object());
+        var runner = new ClickRunner(mouse);
 
         runner.Start(new ProfileSettings { Milliseconds = 0, Button = ClickButton.Right });
         Assert.True(SpinWait.SpinUntil(() => mouse.Log == "+Right", Timeout));
@@ -105,7 +84,7 @@ public class ClickRunnerTests
     public void Failed_press_stops_the_runner_and_releases_nothing()
     {
         var mouse = new FakeMouse { Failure = new InvalidOperationException("blocked") };
-        var runner = new ClickRunner(mouse, new object());
+        var runner = new ClickRunner(mouse);
         using var reported = new ManualResetEventSlim();
         runner.Faulted += _ => reported.Set();
 

@@ -126,17 +126,26 @@ internal static class Program
             Pump(500);
             Check(TakeClicks().Count == 0, "the second F7 stops clicking");
 
-            // Both profiles at once.
+            // Starting one profile stops the other, in both directions.
             Press(F6);
+            Pump(500);
             Press(F7);
-            Pump(1000);
+            Pump(100);
+            Check(TakeClicks().Any(c => c.Button == MouseButtons.Left), "A runs first");
+            Pump(700);
+            var afterB = TakeClicks();
+            Check(afterB.Count > 0 && afterB.All(c => c.Button == MouseButtons.Right), "starting B stops A");
             Press(F6);
-            Press(F7);
+            Pump(100);
+            TakeClicks();
+            Pump(700);
+            var afterA = TakeClicks();
+            Check(afterA.Count > 0 && afterA.All(c => c.Button == MouseButtons.Left), "starting A stops B");
+            Press(F6);
             Pump(200);
-            var both = TakeClicks();
-            Check(
-                both.Any(c => c.Button == MouseButtons.Left) && both.Any(c => c.Button == MouseButtons.Right),
-                "both profiles run at the same time");
+            TakeClicks();
+            Pump(500);
+            Check(TakeClicks().Count == 0, "a single key press then stops everything");
 
             // Change the key of profile A from F6 to F8.
             ClickButtonNamed(process, "Hotkey A");
@@ -258,7 +267,7 @@ internal static class Program
         }
     }
 
-    /// <summary>Profile A has a zero interval and holds the left button; profile B clicks the same button.</summary>
+    /// <summary>Profile A has a zero interval and holds the left button; profile B clicks with it.</summary>
     private static void RunHold(string program, string settingsPath)
     {
         using var process = Launch(program, settingsPath);
@@ -279,13 +288,19 @@ internal static class Program
             Check(_releases == 1 && !IsLeftButtonDown(), "the second F6 releases the button");
 
             Press(F6);
+            Pump(200);
+            Check(IsLeftButtonDown(), "A holds the button again");
+            TakeClicks();
             Press(F7);
             Pump(500);
             Press(F7);
             Pump(200);
-            Check(TakeClicks().Count > 3, "profile B clicks the button that A holds");
-            Check(IsLeftButtonDown(), "A still holds the button after B stops");
+            Check(TakeClicks().Count > 3, "B takes over from A and clicks");
+            Check(!IsLeftButtonDown(), "the button held by A was released");
 
+            Press(F6);
+            Pump(200);
+            Check(IsLeftButtonDown(), "A holds the button before closing");
             process.CloseMainWindow();
             Check(process.WaitForExit(5000), "the program closes while holding");
             Pump(200);

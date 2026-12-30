@@ -19,11 +19,10 @@ internal sealed class MainForm : Form
     {
         _store = store;
         var mouse = new SendInputMouse();
-        var gate = new object();
         _slots = new[]
         {
-            new Slot(1, new ProfilePanel("A"), new ClickRunner(mouse, gate)),
-            new Slot(2, new ProfilePanel("B"), new ClickRunner(mouse, gate)),
+            new Slot(1, new ProfilePanel("A"), new ClickRunner(mouse)),
+            new Slot(2, new ProfilePanel("B"), new ClickRunner(mouse)),
         };
 
         SuspendLayout();
@@ -136,6 +135,8 @@ internal sealed class MainForm : Form
         }
         else
         {
+            // Only one profile runs at a time, so starting one takes over from the other.
+            StopAll();
             _message.Text = string.Empty;
             slot.Runner.Start(slot.Panel.ReadSettings());
         }

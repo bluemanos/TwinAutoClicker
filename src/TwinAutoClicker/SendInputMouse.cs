@@ -9,9 +9,6 @@ namespace TwinAutoClicker;
 
 internal sealed class SendInputMouse : IMouse
 {
-    // How many profiles hold each button. Calls are already serialized by the lock the runners share.
-    private readonly int[] _holds = new int[3];
-
     public ScreenPoint CursorPosition
     {
         get
@@ -24,16 +21,9 @@ internal sealed class SendInputMouse : IMouse
     public void Click(ClickRequest request)
     {
         var (down, up) = Flags(request.Button);
-        var isHeld = _holds[(int)request.Button] > 0;
 
         // Sent as one batch: Windows guarantees that no other input lands between these events.
         var inputs = new List<NativeMethods.Input>();
-        // The other profile may be holding this button: let go for the click, then press it again.
-        if (isHeld)
-        {
-            inputs.Add(Create(up));
-        }
-
         if (request.Target is { } target)
         {
             inputs.Add(MoveTo(target));
@@ -50,11 +40,6 @@ internal sealed class SendInputMouse : IMouse
             inputs.Add(MoveTo(returnTo));
         }
 
-        if (isHeld)
-        {
-            inputs.Add(Create(down));
-        }
-
         Send(inputs.ToArray());
     }
 
@@ -62,16 +47,9 @@ internal sealed class SendInputMouse : IMouse
     {
         var down = Create(Flags(button).Down);
         Send(target is { } point ? new[] { MoveTo(point), down } : new[] { down });
-        _holds[(int)button]++;
     }
 
-    public void Release(ClickButton button)
-    {
-        if (--_holds[(int)button] == 0)
-        {
-            Send(Create(Flags(button).Up));
-        }
-    }
+    public void Release(ClickButton button) => Send(Create(Flags(button).Up));
 
     private static (uint Down, uint Up) Flags(ClickButton button) => button switch
     {
