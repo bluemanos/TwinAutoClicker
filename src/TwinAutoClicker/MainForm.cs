@@ -13,6 +13,7 @@ internal sealed class MainForm : Form
     private readonly Slot[] _slots;
     private readonly Timer _saveTimer = new() { Interval = 500 };
     private readonly Label _message = new() { AutoSize = true, ForeColor = Color.Firebrick, Margin = new Padding(6) };
+    private readonly Button _about = new() { Text = "About", AutoSize = true, Anchor = AnchorStyles.Right };
     private bool _hotkeysSuspended;
 
     public MainForm(SettingsStore store)
@@ -26,7 +27,7 @@ internal sealed class MainForm : Form
         };
 
         SuspendLayout();
-        Text = "TwinAutoClicker";
+        Text = $"TwinAutoClicker {Application.ProductVersion}";
         Font = new Font("Segoe UI", 9);
         using (var icon = typeof(MainForm).Assembly.GetManifestResourceStream("app.ico"))
         {
@@ -54,6 +55,7 @@ internal sealed class MainForm : Form
 
         layout.Controls.Add(_message, 0, 1);
         layout.SetColumnSpan(_message, 2);
+        layout.Controls.Add(_about, 1, 2);
         Controls.Add(layout);
         AutoScaleDimensions = new SizeF(96, 96);
         AutoScaleMode = AutoScaleMode.Dpi;
@@ -75,6 +77,7 @@ internal sealed class MainForm : Form
         }
 
         _saveTimer.Tick += (_, _) => Save();
+        _about.Click += (_, _) => ShowAbout();
     }
 
     protected override void OnHandleCreated(EventArgs e)
@@ -174,6 +177,8 @@ internal sealed class MainForm : Form
         var running = slot.Runner.IsRunning;
         var key = HotkeyButton.Format(slot.Hotkey);
         slot.Panel.SetRunning(running);
+        // Locked like the settings, so that clicks landing on this window open nothing.
+        _about.Enabled = _slots.All(s => !s.Runner.IsRunning);
         if (running)
         {
             var action = slot.Panel.ReadSettings().IsHold ? "Holding the button" : "Running";
@@ -303,6 +308,19 @@ internal sealed class MainForm : Form
             {
                 slot.Panel.SetFixedPosition(picker.PickedPosition);
             }
+        }
+
+        _hotkeysSuspended = false;
+        RegisterHotkeys();
+    }
+
+    // A profile started from behind the dialog would click on it.
+    private void ShowAbout()
+    {
+        SuspendHotkeys();
+        using (var about = new AboutForm())
+        {
+            about.ShowDialog(this);
         }
 
         _hotkeysSuspended = false;

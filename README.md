@@ -38,6 +38,8 @@ Choosing a new key for profile A:
 
 ![The button is waiting for a new key](docs/screenshots/choosing-key.png)
 
+The window title shows the version of the program. **About** shows it too, together with the author. Like the settings, the button is locked while a profile is running.
+
 Settings are saved automatically to `%AppData%\TwinAutoClicker\settings.json`. Use `--settings path` to choose a different file.
 
 To click in programs that run as administrator, run TwinAutoClicker as administrator too.
